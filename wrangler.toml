@@ -1,0 +1,13 @@
+name = "liveint-osint"
+compatibility_date = "2026-12-15"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "liveint-db"
+database_id = "d4711ece-74ce-4836-bc80-9c751d59986f"
+
+[vars]
+HIBP_API_KEY = ""
+
+[observability]
+enabled = true

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSINT Modules — Liveint</title>
+<link rel="stylesheet" href="/assets/osint.css">
+</head>
+<body>
+<div class="shell">
+  <header class="shell-header">
+    <h1 class="pixel-title">OSINT Modules</h1>
+    <p class="disclaimer">This tool queries public sources. Use only for lawful purposes. You are responsible for your queries.</p>
+  </header>
+
+  <div class="card scan-card">
+    <div class="input-row">
+      <input type="text" id="target" placeholder="Enter email or username" maxlength="255" autocomplete="off">
+      <button id="btnScan" class="btn-primary">Scan</button>
+    </div>
+    <div id="status" class="muted">Ready</div>
+    <div id="limit" class="muted small"></div>
+  </div>
+
+  <div class="card results-card" id="resultsCard" style="display:none;">
+    <h2>Scan Results <span id="badge"></span></h2>
+    <div id="summaryBar"></div>
+    <div id="modulesGrid"></div>
+    <details class="raw-toggle">
+      <summary>Raw JSON</summary>
+      <pre id="rawJson"></pre>
+    </details>
+  </div>
+
+  <div class="card history-card">
+    <h2>Scan History</h2>
+    <div id="historyList">Loading…</div>
+  </div>
+</div>
+<script src="/assets/osint.js"></script>
+</body>
+</html>
