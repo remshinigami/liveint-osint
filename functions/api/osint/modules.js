@@ -26,21 +26,7 @@ const PR_PLATFORMS = [
   { name: "LinkedIn", url: "https://www.linkedin.com/uas/login?session_redirect=forgot-password", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
   { name: "TikTok", url: "https://www.tiktok.com/password/reset/", param: "email", method: "POST", found: /sent|reset/i, notfound: /not found|invalid/i },
   { name: "Dropbox", url: "https://www.dropbox.com/login/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "eBay", url: "https://signin.ebay.com/forgot-password/", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "PayPal", url: "https://www.paypal.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Microsoft", url: "https://account.microsoft.com/account/recovery", param: "email", method: "POST", found: /reset|sent|verify/i, notfound: /not found|invalid/i },
-  { name: "Apple", url: "https://iforgot.apple.com/password/verify/appleid", param: "email", method: "POST", found: /reset|sent|verify/i, notfound: /not found|invalid/i },
-  { name: "Google", url: "https://accounts.google.com/signin/v2/usernamerecovery", param: "email", method: "POST", found: /reset|sent|verify/i, notfound: /not found|invalid/i },
-  { name: "Yahoo", url: "https://login.yahoo.com/account/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "ProtonMail", url: "https://mail.proton.me/reset", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "GitLab", url: "https://gitlab.com/users/password/new", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
-  { name: "Bitbucket", url: "https://bitbucket.org/account/forgot-password/", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Steam", url: "https://help.steampowered.com/en/wizard/HelpDetails", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Epic Games", url: "https://www.epicgames.com/id/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Twitch", url: "https://www.twitch.tv/settings/security/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Patreon", url: "https://www.patreon.com/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Medium", url: "https://medium.com/account/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "WordPress", url: "https://wordpress.com/start/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
 ];
 
 async function runPasswordReset(target, config) {
@@ -91,11 +77,6 @@ const SOCIAL_ENDPOINTS = [
   { name: "Reddit", url: (t) => `https://www.reddit.com/user/${encodeURIComponent(t)}/about.json`, type: "api", headers: { "User-Agent": "Liveint-OSINT/1.0" } },
   { name: "Twitter / X", url: (t) => `https://twitter.com/${encodeURIComponent(t)}`, type: "html" },
   { name: "Instagram", url: (t) => `https://instagram.com/${encodeURIComponent(t)}/`, type: "html" },
-  { name: "TikTok", url: (t) => `https://tiktok.com/@${encodeURIComponent(t)}`, type: "html" },
-  { name: "Pinterest", url: (t) => `https://pinterest.com/${encodeURIComponent(t)}/`, type: "html" },
-  { name: "Stack Overflow", url: (t) => `https://stackoverflow.com/users/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Dev.to", url: (t) => `https://dev.to/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Medium", url: (t) => `https://medium.com/@${encodeURIComponent(t)}`, type: "html" },
 ];
 
 async function runSocialNetwork(target, config) {
