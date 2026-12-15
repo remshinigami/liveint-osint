@@ -2,6 +2,12 @@ export const config = { path: "/api/osint/*" };
 
 export async function onRequest(context) {
   const { request, env, next } = context;
+  const url = new URL(request.url);
+
+  // Only enforce auth on the OSINT API routes; static assets and pages pass through.
+  if (!url.pathname.startsWith("/api/osint/")) {
+    return await next();
+  }
 
   if (request.method === "OPTIONS") {
     return new Response(null, {
@@ -15,15 +21,13 @@ export async function onRequest(context) {
     });
   }
 
-  // ---- Auth: plug your existing Liveint session verification here ----
   const user = await verifyAuth(request, env);
   if (!user) {
     return jsonError("Authentication required", 401);
   }
   context.user = user;
 
-  // ---- Per-user daily scan limit (10 free; admins unlimited) ----
-  if (request.method === "POST" && request.url.includes("/scan")) {
+  if (request.method === "POST" && url.pathname.endsWith("/scan")) {
     const isAdmin = (user.role || "").toLowerCase() === "admin";
     if (!isAdmin) {
       const today = new Date().toISOString().split("T")[0];
@@ -48,13 +52,7 @@ async function verifyAuth(request, env) {
   const sessionToken = m ? m[1] : "";
   const candidate = token || sessionToken;
   if (!candidate) return null;
-
-  // TODO: Replace with your real Liveint user lookup (D1 users/sessions table)
-  // Example:
-  // const { results } = await env.DB.prepare("SELECT id, email, role FROM users WHERE session_token = ?").bind(candidate).all();
-  // return results[0] || null;
-
-  // Dev fallback — remove in production:
+  // Dev fallback — remove in production, wire to your Liveint users table:
   if (candidate === "demo-token") return { id: "demo-user-1", email: "demo@liveint.local", role: "user" };
   if (candidate === "admin-token") return { id: "admin-user-1", email: "admin@liveint.local", role: "admin" };
   return null;
