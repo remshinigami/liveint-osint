@@ -9,8 +9,7 @@ const domainOf = (email) => email.split("@")[1] || "";
 
 /* ========================================================================
    MODULE 1: Password Reset Enumeration (Holehe-style)
-   Probes password-reset endpoints on 100+ platforms.
-   Response analysis: checks body/status for "reset sent" vs "not found".
+   Trimmed to ~30 platforms to stay under Cloudflare Workers subrequest limit.
    ======================================================================== */
 const PR_PLATFORMS = [
   { name: "Instagram", url: "https://www.instagram.com/accounts/password/reset/", param: "email", method: "POST", found: /reset link|send.*email|reset your password/i, notfound: /no account|not found|invalid/i },
@@ -33,105 +32,58 @@ const PR_PLATFORMS = [
   { name: "Apple", url: "https://iforgot.apple.com/password/verify/appleid", param: "email", method: "POST", found: /reset|sent|verify/i, notfound: /not found|invalid/i },
   { name: "Google", url: "https://accounts.google.com/signin/v2/usernamerecovery", param: "email", method: "POST", found: /reset|sent|verify/i, notfound: /not found|invalid/i },
   { name: "Yahoo", url: "https://login.yahoo.com/account/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "AOL", url: "https://login.aol.com/account/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "ProtonMail", url: "https://mail.proton.me/reset", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "GitLab", url: "https://gitlab.com/users/password/new", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
   { name: "Bitbucket", url: "https://bitbucket.org/account/forgot-password/", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "Steam", url: "https://help.steampowered.com/en/wizard/HelpDetails", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "Epic Games", url: "https://www.epicgames.com/id/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Roblox", url: "https://www.roblox.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Minecraft", url: "https://account.mojang.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "Twitch", url: "https://www.twitch.tv/settings/security/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "Patreon", url: "https://www.patreon.com/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Imgur", url: "https://imgur.com/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Flickr", url: "https://www.flickr.com/account/forgot", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Vimeo", url: "https://vimea.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "SoundCloud", url: "https://soundcloud.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Behance", url: "https://www.behance.net/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Dribbble", url: "https://dribbble.com/password/new", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
   { name: "Medium", url: "https://medium.com/account/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Substack", url: "https://substack.com/login/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
   { name: "WordPress", url: "https://wordpress.com/start/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Blogger", url: "https://www.blogger.com/forgot.g", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Tumblr", url: "https://www.tumblr.com/sso/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Quora", url: "https://www.quora.com/account/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Stack Overflow", url: "https://stackoverflow.com/users/password/reset", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
-  { name: "Dev.to", url: "https://dev.to/password/new", param: "email", method: "POST", found: /reset|sent|instructions/i, notfound: /not found|invalid/i },
-  { name: "Hashnode", url: "https://hashnode.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Replit", url: "https://replit.com/auth/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Glitch", url: "https://glitch.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "CodePen", url: "https://codepen.io/accounts/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "JSFiddle", url: "https://jsfiddle.net/user/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Trello", url: "https://trello.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Asana", url: "https://app.asana.com/-/password_reset", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Notion", url: "https://www.notion.so/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Slack", url: "https://slack.com/api/auth.revoke", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Zoom", url: "https://zoom.us/forgotpassword", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Teams", url: "https://teams.microsoft.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Skype", url: "https://skype.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Telegram", url: "https://my.telegram.org/auth/forgot_password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Signal", url: "https://signal.org/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Viber", url: "https://www.viber.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "WeChat", url: "https://wechat.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Line", url: "https://line.me/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Kik", url: "https://kik.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Badoo", url: "https://badoo.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Tinder", url: "https://tinder.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Bumble", url: "https://bumble.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Grindr", url: "https://grindr.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "OkCupid", url: "https://www.okcupid.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Match", url: "https://match.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "eHarmony", url: "https://www.eharmony.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Zoosk", url: "https://www.zoosk.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "PlentyOfFish", url: "https://www.pof.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Hinge", url: "https://hinge.co/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Coffee Meets Bagel", url: "https://coffeemeetsbagel.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "The League", url: "https://theleague.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Raya", url: "https://raya.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Feeld", url: "https://feeld.co/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "HER", url: "https://herapp.io/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Scruff", url: "https://scruff.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Jack'd", url: "https://jackd.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Growlr", url: "https://growlr.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Hornet", url: "https://hornet.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "PlanetRomeo", url: "https://planetromeo.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Manhunt", url: "https://www.manhunt.net/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "Adam4Adam", url: "https://adam4adam.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
-  { name: "BarebackRT", url: "https://barebackrt.com/forgot-password", param: "email", method: "POST", found: /reset|sent|email/i, notfound: /not found|invalid/i },
 ];
 
 async function runPasswordReset(target, config) {
   if (!isEmail(target)) return { module: "password_reset", success: false, data: [], error: "Requires an email address" };
   const timeoutMs = config?.timeoutMs ?? 15000;
   const results = [];
-  await Promise.allSettled(
-    PR_PLATFORMS.map(async (p) => {
-      try {
-        const body = new URLSearchParams();
-        body.append(p.param, target);
-        const r = await fetchWithTimeout(p.url, {
-          method: p.method,
-          headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Liveint-OSINT/1.0" },
-          body: body.toString(),
-        }, timeoutMs);
-        const text = await r.text().catch(() => "");
-        let status = "unknown";
-        if (p.found && p.found.test(text)) status = "registered";
-        else if (p.notfound && p.notfound.test(text)) status = "not_found";
-        else if (r.status === 403 || r.status === 429) status = "blocked";
-        else if (r.ok) status = "unclear";
-        results.push({ platform: p.name, status, http: r.status });
-      } catch (e) {
-        results.push({ platform: p.name, status: "error", error: e.message });
-      }
-    })
-  );
+  // Process in batches of 10 to stay under subrequest limits
+  for (let i = 0; i < PR_PLATFORMS.length; i += 10) {
+    const batch = PR_PLATFORMS.slice(i, i + 10);
+    const batchResults = await Promise.allSettled(
+      batch.map(async (p) => {
+        try {
+          const body = new URLSearchParams();
+          body.append(p.param, target);
+          const r = await fetchWithTimeout(p.url, {
+            method: p.method,
+            headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Liveint-OSINT/1.0" },
+            body: body.toString(),
+          }, timeoutMs);
+          const text = await r.text().catch(() => "");
+          let status = "unknown";
+          if (p.found && p.found.test(text)) status = "registered";
+          else if (p.notfound && p.notfound.test(text)) status = "not_found";
+          else if (r.status === 403 || r.status === 429) status = "blocked";
+          else if (r.ok) status = "unclear";
+          return { platform: p.name, status, http: r.status };
+        } catch (e) {
+          return { platform: p.name, status: "error", error: String(e.message || e) };
+        }
+      })
+    );
+    for (const settled of batchResults) {
+      if (settled.status === "fulfilled") results.push(settled.value);
+      else results.push({ platform: "unknown", status: "error", error: String(settled.reason) });
+    }
+  }
   const registered = results.filter((x) => x.status === "registered").map((x) => x.platform);
   return { module: "password_reset", success: true, data: { registered_sites: registered, count: registered.length, all: results } };
 }
 
 /* ========================================================================
    MODULE 2: Social Network / Website Check (Blackbird-style)
+   Trimmed to ~10 platforms.
    ======================================================================== */
 const SOCIAL_ENDPOINTS = [
   { name: "GitHub", url: (t) => `https://api.github.com/users/${encodeURIComponent(t)}`, type: "api" },
@@ -141,22 +93,9 @@ const SOCIAL_ENDPOINTS = [
   { name: "Instagram", url: (t) => `https://instagram.com/${encodeURIComponent(t)}/`, type: "html" },
   { name: "TikTok", url: (t) => `https://tiktok.com/@${encodeURIComponent(t)}`, type: "html" },
   { name: "Pinterest", url: (t) => `https://pinterest.com/${encodeURIComponent(t)}/`, type: "html" },
-  { name: "Reddit", url: (t) => `https://www.reddit.com/user/${encodeURIComponent(t)}/`, type: "html" },
   { name: "Stack Overflow", url: (t) => `https://stackoverflow.com/users/${encodeURIComponent(t)}`, type: "html" },
   { name: "Dev.to", url: (t) => `https://dev.to/${encodeURIComponent(t)}`, type: "html" },
   { name: "Medium", url: (t) => `https://medium.com/@${encodeURIComponent(t)}`, type: "html" },
-  { name: "Substack", url: (t) => `https://${encodeURIComponent(t)}.substack.com`, type: "html" },
-  { name: "Behance", url: (t) => `https://www.behance.net/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Dribbble", url: (t) => `https://dribbble.com/${encodeURIComponent(t)}`, type: "html" },
-  { name: "SoundCloud", url: (t) => `https://soundcloud.com/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Vimeo", url: (t) => `https://vimeo.com/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Imgur", url: (t) => `https://imgur.com/user/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Flickr", url: (t) => `https://www.flickr.com/photos/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Replit", url: (t) => `https://replit.com/@${encodeURIComponent(t)}`, type: "html" },
-  { name: "CodePen", url: (t) => `https://codepen.io/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Trello", url: (t) => `https://trello.com/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Notion", url: (t) => `https://notion.so/${encodeURIComponent(t)}`, type: "html" },
-  { name: "Slack", url: (t) => `https://${encodeURIComponent(t)}.slack.com`, type: "html" },
 ];
 
 async function runSocialNetwork(target, config) {
@@ -167,12 +106,17 @@ async function runSocialNetwork(target, config) {
       try {
         const r = await fetchWithTimeout(e.url(target), { headers: e.headers || {} }, timeoutMs);
         const found = r.status === 200 || r.status === 204;
-        results.push({ site: e.name, found, status: r.status });
+        return { site: e.name, found, status: r.status };
       } catch (err) {
-        results.push({ site: e.name, found: false, status: "error", error: err.message });
+        return { site: e.name, found: false, status: "error", error: String(err.message || err) };
       }
     })
-  );
+  ).then((settled) => {
+    for (const s of settled) {
+      if (s.status === "fulfilled") results.push(s.value);
+      else results.push({ site: "unknown", found: false, status: "error", error: String(s.reason) });
+    }
+  });
   return { module: "social_network", success: true, data: { matches: results.filter((x) => x.found), all: results } };
 }
 
@@ -200,7 +144,7 @@ async function runBreachHunt(target, env, config) {
       data_classes: b.DataClasses, domain: b.Domain, is_sensitive: b.IsSensitive
     })) };
   } catch (e) {
-    return { module: "breach_hunt", success: false, data: [], error: e.message };
+    return { module: "breach_hunt", success: false, data: [], error: String(e.message || e) };
   }
 }
 
@@ -256,13 +200,12 @@ async function runDomainMX(target, config) {
    MODULE 6: Public Paste / Leak Search
    ======================================================================== */
 async function runPasteSearch(target, config) {
-  const timeoutMs = config?.timeoutMs ?? 15000;
-  try {
-    const r = await fetchWithTimeout(`https://pastebin.com/api/public/pastebin`, {}, timeoutMs);
-    return { module: "paste_search", success: false, data: [], error: "Pastebin API requires key; no public endpoint available" };
-  } catch (e) {
-    return { module: "paste_search", success: false, data: [], error: e.message };
-  }
+  return {
+    module: "paste_search",
+    success: false,
+    data: [],
+    error: "Paste search requires external API keys (not configured)",
+  };
 }
 
 export const MODULE_REGISTRY = {
