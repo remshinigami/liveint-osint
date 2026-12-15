@@ -1,59 +1,70 @@
 import { MODULE_REGISTRY } from "./modules.js";
 
+function makeId() {
+  return "scan_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 export async function onRequestPost(context) {
-  const { request, env, user } = context;
-  const DB = env.DB;
-  const body = await request.json().catch(() => ({}));
-  const { target, modules: requestedModules } = body;
-  if (!target || typeof target !== "string") {
-    return new Response(JSON.stringify({ error: "target is required" }), { status: 400, headers: { "Content-Type": "application/json" } });
+  try {
+    const { request, env, user } = context;
+    const DB = env.DB;
+    const body = await request.json().catch(() => ({}));
+    const { target, modules: requestedModules } = body;
+    if (!target || typeof target !== "string") {
+      return new Response(JSON.stringify({ error: "target is required" }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+
+    const targetType = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) ? "email" : "username";
+    const enabledModules = await getEnabledModules(DB, requestedModules);
+
+    const results = [];
+    await Promise.allSettled(
+      enabledModules.map(async (modDef) => {
+        const mod = MODULE_REGISTRY[modDef.id];
+        if (!mod || !mod.run) return;
+        const start = Date.now();
+        let result;
+        try {
+          result = await mod.run(target, { timeoutMs: modDef.timeout_ms, env });
+          if (!result) result = {};
+          result.module = result.module || modDef.id;
+          result.duration_ms = Date.now() - start;
+        } catch (e) {
+          result = { module: modDef.id, success: false, data: null, error: String(e.message || e), duration_ms: Date.now() - start };
+        }
+        results.push(result);
+      })
+    );
+
+    const summary = {
+      total: results.length,
+      positive: results.filter((r) => r && r.success && r.data && (!Array.isArray(r.data) || r.data.length > 0 || (r.data.registered_sites && r.data.registered_sites.length > 0))).length,
+      negative: results.filter((r) => r && r.success && (!r.data || (Array.isArray(r.data) && r.data.length === 0))).length,
+      failed: results.filter((r) => r && !r.success).length,
+    };
+
+    const scanId = makeId();
+    const now = new Date().toISOString();
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+
+    if (DB) {
+      await DB.prepare(
+        `INSERT INTO osint_scans (id, user_id, target, target_type, results_json, summary_json, created_at, ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(scanId, user.id, target, targetType, JSON.stringify(results), JSON.stringify(summary), now, ip).run();
+
+      await DB.prepare(
+        `INSERT INTO osint_audit_log (id, user_id, target, ip, created_at) VALUES (?, ?, ?, ?, ?)`
+      ).bind(makeId(), user.id, target, ip, now).run();
+    }
+
+    return new Response(
+      JSON.stringify({ target, target_type: targetType, modules: results, summary, timestamp: now, scan_id: scanId }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  } catch (e) {
+    return new Response(JSON.stringify({ error: "internal_error", message: String(e.message || e) }), { status: 500, headers: { "Content-Type": "application/json" } });
   }
-
-  const targetType = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) ? "email" : "username";
-  const enabledModules = await getEnabledModules(DB, requestedModules);
-
-  const results = [];
-  await Promise.allSettled(
-    enabledModules.map(async (modDef) => {
-      const mod = MODULE_REGISTRY[modDef.id];
-      if (!mod || !mod.run) return;
-      const start = Date.now();
-      let result;
-      try {
-        result = await mod.run(target, { timeoutMs: modDef.timeout_ms, env });
-        result.duration_ms = Date.now() - start;
-      } catch (e) {
-        result = { module: modDef.id, success: false, data: null, error: e.message, duration_ms: Date.now() - start };
-      }
-      if (!result.module) result.module = modDef.id;
-      results.push(result);
-    })
-  );
-
-  const summary = {
-    total: results.length,
-    positive: results.filter((r) => r.success && r.data && (!Array.isArray(r.data) || r.data.length > 0 || (r.data.registered_sites && r.data.registered_sites.length > 0))).length,
-    negative: results.filter((r) => r.success && !r.data || (r.data && Array.isArray(r.data) && r.data.length === 0)).length,
-    failed: results.filter((r) => !r.success).length,
-  };
-
-  const scanId = crypto.randomUUID();
-  const now = new Date().toISOString();
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-
-  await DB.prepare(
-    `INSERT INTO osint_scans (id, user_id, target, target_type, results_json, summary_json, created_at, ip)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(scanId, user.id, target, targetType, JSON.stringify(results), JSON.stringify(summary), now, ip).run();
-
-  await DB.prepare(
-    `INSERT INTO osint_audit_log (id, user_id, target, ip, created_at) VALUES (?, ?, ?, ?, ?)`
-  ).bind(crypto.randomUUID(), user.id, target, ip, now).run();
-
-  return new Response(
-    JSON.stringify({ target, target_type: targetType, modules: results, summary, timestamp: now, scan_id: scanId }),
-    { status: 200, headers: { "Content-Type": "application/json" } }
-  );
 }
 
 async function getEnabledModules(DB, requested) {
@@ -64,6 +75,6 @@ async function getEnabledModules(DB, requested) {
     query += ` AND id IN (${placeholders})`;
     params.push(...requested);
   }
-  const { results } = await DB.prepare(query).bind(...params).all();
-  return results || [];
+  const resp = await DB.prepare(query).bind(...params).all();
+  return resp.results || [];
 }
