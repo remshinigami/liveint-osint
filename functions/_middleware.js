@@ -1,7 +1,7 @@
 export const config = { path: "/api/osint/*" };
 
 export async function onRequest(context) {
-  const { request, next } = context;
+  const { request, env, next } = context;
   const url = new URL(request.url);
 
   if (!url.pathname.startsWith("/api/osint/")) {
@@ -33,6 +33,25 @@ export async function onRequest(context) {
     return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
   }
   context.user = user;
+
+  // Per-user daily scan limit (10 free; admins unlimited)
+  if (request.method === "POST" && url.pathname.endsWith("/scan")) {
+    const isAdmin = (user.role || "").toLowerCase() === "admin";
+    const DB = env.DB;
+    if (DB && !isAdmin) {
+      try {
+        const today = new Date().toISOString().split("T")[0];
+        const row = await DB.prepare(
+          `SELECT COUNT(*) as cnt FROM osint_audit_log WHERE user_id = ? AND date(created_at) = ?`
+        ).bind(user.id, today).first();
+        if (row && row.cnt >= 10) {
+          return new Response(JSON.stringify({ error: "Daily scan limit reached (10/day). Contact admin." }), { status: 429, headers: { "Content-Type": "application/json" } });
+        }
+      } catch (e) {
+        // If DB fails, allow the scan to proceed
+      }
+    }
+  }
 
   return await next();
 }
