@@ -6,35 +6,28 @@ function makeId() {
 
 export async function onRequestPost(context) {
   try {
-    const { request, env, user } = context;
-    const DB = env.DB;
+    const { request, user } = context;
     const body = await request.json().catch(() => ({}));
-    const { target, modules: requestedModules } = body;
+    const { target } = body;
     if (!target || typeof target !== "string") {
       return new Response(JSON.stringify({ error: "target is required" }), { status: 400, headers: { "Content-Type": "application/json" } });
     }
 
     const targetType = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) ? "email" : "username";
-    const enabledModules = await getEnabledModules(DB, requestedModules);
-
     const results = [];
-    await Promise.allSettled(
-      enabledModules.map(async (modDef) => {
-        const mod = MODULE_REGISTRY[modDef.id];
-        if (!mod || !mod.run) return;
-        const start = Date.now();
-        let result;
-        try {
-          result = await mod.run(target, { timeoutMs: modDef.timeout_ms, env });
-          if (!result) result = {};
-          result.module = result.module || modDef.id;
-          result.duration_ms = Date.now() - start;
-        } catch (e) {
-          result = { module: modDef.id, success: false, data: null, error: String(e.message || e), duration_ms: Date.now() - start };
-        }
-        results.push(result);
-      })
-    );
+    for (const [modId, modDef] of Object.entries(MODULE_REGISTRY)) {
+      const start = Date.now();
+      let result;
+      try {
+        result = await modDef.run(target, { timeoutMs: modDef.timeout_ms });
+        if (!result) result = {};
+        result.module = result.module || modId;
+        result.duration_ms = Date.now() - start;
+      } catch (e) {
+        result = { module: modId, success: false, data: null, error: String(e.message || e), duration_ms: Date.now() - start };
+      }
+      results.push(result);
+    }
 
     const summary = {
       total: results.length,
@@ -45,18 +38,6 @@ export async function onRequestPost(context) {
 
     const scanId = makeId();
     const now = new Date().toISOString();
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-
-    if (DB) {
-      await DB.prepare(
-        `INSERT INTO osint_scans (id, user_id, target, target_type, results_json, summary_json, created_at, ip)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(scanId, user.id, target, targetType, JSON.stringify(results), JSON.stringify(summary), now, ip).run();
-
-      await DB.prepare(
-        `INSERT INTO osint_audit_log (id, user_id, target, ip, created_at) VALUES (?, ?, ?, ?, ?)`
-      ).bind(makeId(), user.id, target, ip, now).run();
-    }
 
     return new Response(
       JSON.stringify({ target, target_type: targetType, modules: results, summary, timestamp: now, scan_id: scanId }),
@@ -65,16 +46,4 @@ export async function onRequestPost(context) {
   } catch (e) {
     return new Response(JSON.stringify({ error: "internal_error", message: String(e.message || e) }), { status: 500, headers: { "Content-Type": "application/json" } });
   }
-}
-
-async function getEnabledModules(DB, requested) {
-  let query = `SELECT * FROM osint_modules WHERE enabled = 1`;
-  const params = [];
-  if (requested && Array.isArray(requested) && requested.length > 0) {
-    const placeholders = requested.map(() => "?").join(",");
-    query += ` AND id IN (${placeholders})`;
-    params.push(...requested);
-  }
-  const resp = await DB.prepare(query).bind(...params).all();
-  return resp.results || [];
 }
