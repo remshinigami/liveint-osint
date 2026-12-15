@@ -1,7 +1,8 @@
 import { MODULE_REGISTRY } from "./modules.js";
 
 export async function onRequestPost(context) {
-  const { request, env, user, DB } = context;
+  const { request, env, user } = context;
+  const DB = env.DB;
   const body = await request.json().catch(() => ({}));
   const { target, modules: requestedModules } = body;
   if (!target || typeof target !== "string") {
